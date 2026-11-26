@@ -1,0 +1,16 @@
+{
+  "name": "strive-habit-lunar-tracker",
+  "version": "1.0.0",
+  "description": "Self-hosted habit and Vaishnava lunar challenge tracker with Express and SQLite",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^4.21.2",
+    "google-auth-library": "^9.15.1",
+    "jsonwebtoken": "^9.0.2",
+    "sqlite3": "^5.1.7"
+  }
+}
