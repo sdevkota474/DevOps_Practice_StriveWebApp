@@ -1,0 +1,21 @@
+services:
+  strive-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: strive-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - DB_PATH=/app/data/strive.db
+      - JWT_SECRET=${JWT_SECRET:-strive-dev-secret-change-in-prod}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-YOUR_GOOGLE_CLIENT_ID_HERE}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
