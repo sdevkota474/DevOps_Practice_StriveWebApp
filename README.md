@@ -29,7 +29,7 @@ A self-hosted full-stack habit, streak, and Vaishnava lunar calendar tracker bui
 
 ```text
 Strive/
-├── .github/
+├── .github/      NOT YET
 │   └── workflows/
 │       └── ci.yml            # Automated Node syntax check & Docker image build
 ├── public/
