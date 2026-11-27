@@ -1,6 +1,15 @@
-const today_iso = '2026-11-26';
 const full_day_bonus = 50;
 const google_client_id = 'YOUR_GOOGLE_CLIENT_ID_HERE';
+
+function get_local_today_iso() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+let today_iso = get_local_today_iso();
 
 const months_meta = [
     { year: 2026, month: 9,  key: '2026-10', name: 'October 2026',  sub: 'Ashwin – Kartika',       days: 31, start_dow: 4 },
@@ -8,6 +17,12 @@ const months_meta = [
     { year: 2026, month: 11, key: '2026-12', name: 'December 2026', sub: 'Margashirsha – Pausha',  days: 31, start_dow: 2 },
     { year: 2027, month: 0,  key: '2027-01', name: 'January 2027',  sub: 'Pausha – Magha',         days: 31, start_dow: 5 }
 ];
+
+function get_initial_month_index(iso) {
+    const prefix = String(iso || '').slice(0, 7);
+    const idx = months_meta.findIndex((m) => m.key === prefix);
+    return idx >= 0 ? idx : 1;
+}
 
 const tithi_names = [
     'Pratipada', 'Dwitiya', 'Tritiya', 'Chaturthi', 'Panchami',
@@ -31,7 +46,7 @@ const special_lunar_events = {
     '2026-11-09': { title: 'Amavasya (New Moon)', special: 'amavasya', note: 'Kartika Amavasya. Lamp offerings and charity.' },
     '2026-11-20': { title: 'Utpanna Ekadashi', special: 'ekadashi', parana: 'Nov 21, 06:34 AM – 09:42 AM', note: 'Vaishnava Ekadashi Vrata. Complete fast or Sattvic non-grain diet.' },
     '2026-11-24': { title: 'Kartika Purnima', special: 'purnima', note: 'Full Moon day. Culmination of Kartika Vrata.' },
-    '2026-11-26': { title: 'Shukla Shashthi', special: null, note: 'Today (Nov 26): Complete all daily habits to earn +50 pts bonus and keep your streak alive.' },
+    '2026-11-26': { title: 'Shukla Shashthi', special: null, note: 'Complete all daily habits to earn +50 pts bonus and keep your streak alive.' },
 
     '2026-12-04': { title: 'Mokshada Ekadashi', special: 'ekadashi', parana: 'Dec 5, 06:44 AM – 09:50 AM', note: 'Vaishnava Mokshada Ekadashi & Gita Jayanti observance.' },
     '2026-12-09': { title: 'Amavasya (New Moon)', special: 'amavasya', note: 'Margashirsha Amavasya. Quiet introspection and Japa.' },
@@ -64,9 +79,24 @@ let app_state = {
     tasks: [],
     logs_by_date: {},
     active_checklist_date: today_iso,
-    selected_calendar_date: '2026-11-20',
-    current_month_index: 1
+    selected_calendar_date: today_iso,
+    current_month_index: get_initial_month_index(today_iso)
 };
+
+function sync_current_date() {
+    const live_today = get_local_today_iso();
+    if (live_today !== today_iso) {
+        const previous_today = today_iso;
+        today_iso = live_today;
+        if (!app_state.active_checklist_date || app_state.active_checklist_date === previous_today) {
+            app_state.active_checklist_date = live_today;
+        }
+        if (!app_state.selected_calendar_date || app_state.selected_calendar_date === previous_today) {
+            app_state.selected_calendar_date = live_today;
+        }
+        app_state.current_month_index = get_initial_month_index(live_today);
+    }
+}
 
 // ==================== API HELPER ====================
 async function api_request(url, method = 'GET', body = null) {
@@ -90,6 +120,7 @@ async function api_request(url, method = 'GET', body = null) {
 
 // ==================== AUTHENTICATION ====================
 window.addEventListener('DOMContentLoaded', async () => {
+    sync_current_date();
     set_auth_mode(false);
 
     if (auth_token) {
@@ -107,6 +138,7 @@ window.addEventListener('DOMContentLoaded', async () => {
 });
 
 function show_main_app() {
+    sync_current_date();
     document.getElementById('auth-screen').classList.add('hidden');
     document.getElementById('main-app').classList.remove('hidden');
     render_all();
@@ -235,6 +267,7 @@ async function load_app_state() {
     app_state.notifications = { ...app_state.notifications, ...(state.notifications || {}) };
     app_state.tasks = Array.isArray(state.tasks) ? state.tasks : [];
     app_state.logs_by_date = state.logs_by_date || {};
+    sync_current_date();
 }
 
 // ==================== DATE & LUNAR HELPERS ====================
@@ -248,6 +281,16 @@ function format_iso_date(date_obj) {
     const m = String(date_obj.getMonth() + 1).padStart(2, '0');
     const d = String(date_obj.getDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
+}
+
+function format_display_date(iso) {
+    const date_obj = parse_iso_date(iso);
+    const formatted = date_obj.toLocaleDateString('en-US', {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric'
+    });
+    return iso === today_iso ? `${formatted} (Today)` : `${formatted}, ${date_obj.getFullYear()}`;
 }
 
 function add_days_to_iso(iso, days_to_add) {
@@ -342,6 +385,7 @@ function calculate_wallet_and_streak() {
 
 // ==================== RENDERING ====================
 function render_all() {
+    sync_current_date();
     const { total_wallet_pts, streak } = calculate_wallet_and_streak();
     const wallet_el = document.getElementById('points-wallet');
     const streak_el = document.getElementById('header-streak-count');
@@ -376,7 +420,7 @@ function render_checklist() {
     const stats = get_date_stats(iso);
     const date_label = document.getElementById('active-checklist-date-label');
     if (date_label) {
-        date_label.textContent = iso === today_iso ? 'Thu, Nov 26 (Today)' : iso;
+        date_label.textContent = format_display_date(iso);
     }
 
     document.getElementById('today-completion-text').textContent = `${stats.done_count} of ${stats.total_count} Done`;
@@ -476,6 +520,7 @@ function render_date_detail(iso) {
 
 // ==================== USER ACTIONS (SYNCED TO SQLITE) ====================
 window.toggle_task_completion = async function (task_id) {
+    sync_current_date();
     const iso = app_state.active_checklist_date;
     const list = [...(app_state.logs_by_date[iso]?.completed_task_ids || [])];
     const idx = list.indexOf(task_id);
