@@ -1,5 +1,6 @@
 services:
   strive-web:
+    image: ghcr.io/sdevkota474/strive-web:latest
     build:
       context: .
       dockerfile: Dockerfile
