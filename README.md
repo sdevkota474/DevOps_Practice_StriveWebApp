@@ -11,7 +11,7 @@ A self-hosted habit, streak, and Vaishnava lunar calendar tracker built with **N
 - SQLite storage for users, settings, and daily logs
 - Docker image and Docker Compose deployment
 - Persistent SQLite volume and application health endpoint
-- GitHub Actions CI for JavaScript syntax checks and Docker image build
+- GitHub Actions CI for JavaScript syntax checks and Docker image build/publishing to GHCR
 
 ## Technology stack
 
@@ -126,7 +126,11 @@ The GitHub Actions workflow runs on pushes and pull requests to `main`. It:
 2. Checks backend and frontend JavaScript syntax
 3. Builds the Docker image
 
-This workflow validates and builds the project; it does **not** publish an image or deploy to a server.
+On pushes to `main`, the workflow publishes `ghcr.io/sdevkota474/strive-web` with `latest` and commit-SHA tags. Pull requests build without publishing. It does not automatically deploy to a VM.
+
+## Deployment guide
+
+See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for Linux VM setup, GHCR image pulls, health checks, SQLite backup, monitoring basics, and rollback instructions.
 
 ## Security and deployment notes
 
