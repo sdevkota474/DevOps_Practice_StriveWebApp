@@ -1,47 +1,145 @@
 # Strive — Habit & Vaishnava Lunar Challenge Tracker
 
-A self-hosted full-stack habit, streak, and Vaishnava lunar calendar tracker built with **Node.js**, **Express**, **SQLite**, and **Tailwind CSS**. Strive helps you commit to structured challenge windows, earn points for daily consistency, and stay aligned with lunar tithis including Ekadashi, Purnima, and Amavasya.
-
----
+A self-hosted habit, streak, and Vaishnava lunar calendar tracker built with **Node.js**, **Express**, **SQLite**, and **Tailwind CSS**. Strive helps users track challenge windows, daily habits, points, streaks, and lunar tithis such as Ekadashi, Purnima, and Amavasya.
 
 ## Features
 
-- **Challenge Window Management:** Define custom challenge titles, start/end dates, and monitor live progress bars.
-- **Daily Habit Checklist & Points System:** Create, edit, reorder, and complete daily habits with customizable point rewards plus a **+50 pts** full-day completion bonus and streak tracking.
-- **Vaishnava Lunar Calendar:** Interactive monthly calendar highlighting Ekadashi vrats, Parana fasting-break windows, Purnima, Amavasya, and daily tithi details.
-- **Authentication:** Local email/password sign-up and sign-in (`bcryptjs` + JWT) alongside **Continue with Google** (`google-auth-library`).
-- **Self-Hosted SQLite Storage:** Zero external database server required—all users, challenge settings, habits, and daily logs persist locally in `strive.db`.
-- **Container & CI/CD Ready:** Includes `Dockerfile`, `docker-compose.yml` with persistent volume storage, `/api/health` checks, and GitHub Actions CI workflows.
+- Challenge window management and progress tracking
+- Daily habit checklist, customizable points, completion bonus, and streak tracking
+- Vaishnava lunar calendar with Ekadashi, Parana, Purnima, and Amavasya information
+- Email/password authentication and optional Google sign-in
+- SQLite storage for users, settings, and daily logs
+- Docker image and Docker Compose deployment
+- Persistent SQLite volume and application health endpoint
+- GitHub Actions CI for JavaScript syntax checks and Docker image build
 
----
+## Technology stack
 
-## Tech Stack
-
-- **Frontend:** HTML5, Tailwind CSS (CDN), Vanilla JavaScript, Lucide Icons, Google Identity Services
-- **Backend:** Node.js, Express
+- **Frontend:** HTML, Tailwind CSS (CDN), Vanilla JavaScript, Lucide Icons, Google Identity Services
+- **Backend:** Node.js 20, Express
 - **Database:** SQLite (`sqlite3`)
-- **Authentication:** JSON Web Tokens (`jsonwebtoken`), `bcryptjs`, `google-auth-library`
+- **Authentication:** JWT, `bcryptjs`, Google OAuth ID-token verification
 - **DevOps:** Docker, Docker Compose, GitHub Actions
 
----
-
-## Project Structure
+## Repository structure
 
 ```text
-Strive/
-├── .github/      NOT YET
+.
+├── .github/
 │   └── workflows/
-│       └── ci.yml            # Automated Node syntax check & Docker image build
+│       └── ci.yml
 ├── public/
-│   ├── index.html            # Auth & main dashboard UI
-│   ├── styles.css            # Custom animations & scrollbar utilities
-│   └── app.js                # Frontend state, lunar engine & API integration
+│   ├── index.html
+│   ├── styles.css
+│   └── app.js
 ├── strive-app/
-│   ├── package.json          # Backend dependencies & start script
-│   ├── server.js             # Express API server & SQLite schema setup
-│   └── strive.db             # Auto-generated SQLite database (gitignored)
-├── Dockerfile                # Production Alpine container build
-├── docker-compose.yml        # Container orchestration with persistent SQLite volume
+│   ├── package.json
+│   ├── package-lock.json
+│   └── server.js
 ├── .dockerignore
+├── .env.example
 ├── .gitignore
+├── Dockerfile
+├── docker-compose.yml
 └── README.md
+```
+
+## Run locally with Docker Compose
+
+Requirements: Docker Engine and the Docker Compose plugin.
+
+1. Copy the environment template:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Edit `.env` and set a strong, unique `JWT_SECRET`. You can generate one with:
+
+   ```bash
+   openssl rand -hex 32
+   ```
+
+3. (Optional) Set `GOOGLE_CLIENT_ID` in `.env` if Google sign-in is configured. Leave it blank to disable Google sign-in configuration.
+
+4. Build and start the service:
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+5. Open [http://localhost:3000](http://localhost:3000).
+
+## Useful operations
+
+View container status and health:
+
+```bash
+docker compose ps
+docker inspect --format='{{json .State.Health}}' strive-app
+```
+
+Follow application logs:
+
+```bash
+docker compose logs -f strive-web
+```
+
+Stop the application (the named database volume is retained):
+
+```bash
+docker compose down
+```
+
+Rebuild and restart after code changes:
+
+```bash
+docker compose up -d --build
+```
+
+## SQLite persistence
+
+The application reads the database location from `DB_PATH`. The Compose deployment sets it to `/app/data/strive.db` and mounts the named Docker volume `strive_data` at `/app/data`.
+
+The database therefore survives container replacement and ordinary `docker compose down`. **Do not use `docker compose down -v` unless you intend to delete the stored database.** Back up important data before upgrades or migrations.
+
+## Environment variables
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `JWT_SECRET` | Yes in production | Secret used to sign authentication tokens. Set a strong random value in `.env`; never commit it. |
+| `GOOGLE_CLIENT_ID` | Optional | Google OAuth client ID for Google sign-in. Configure the matching client ID in the frontend as well. |
+| `PORT` | No | Application port; defaults to `3000`. |
+| `DB_PATH` | No | SQLite file path; defaults to `strive-app/strive.db` when running directly. Compose sets `/app/data/strive.db`. |
+
+The server exits if `JWT_SECRET` is missing when `NODE_ENV=production`. The local development fallback is not intended for deployment.
+
+## Health check
+
+`GET /api/health` returns HTTP 200 with `{"status":"ok"}` when the server can query SQLite. Docker and Compose use this endpoint to report container health.
+
+## Continuous integration
+
+The GitHub Actions workflow runs on pushes and pull requests to `main`. It:
+
+1. Installs backend dependencies using `npm ci`
+2. Checks backend and frontend JavaScript syntax
+3. Builds the Docker image
+
+This workflow validates and builds the project; it does **not** publish an image or deploy to a server.
+
+## Security and deployment notes
+
+- Keep `.env` out of Git. The repository ignores it; `.env.example` contains placeholders only.
+- Use a unique production `JWT_SECRET`; rotate it if it is exposed.
+- Configure Google OAuth only with the correct authorized origins and client ID.
+- The included Compose setup is a small self-hosting baseline, not a complete hardened production platform. For public deployment, use HTTPS through a reverse proxy, restrict access to the host, back up SQLite, and monitor logs and disk space.
+
+## Future improvements
+
+- Automated release and image publishing to a container registry
+- Remote deployment workflow
+- Automated application tests and API integration tests
+- Metrics and dashboards
+- Backup and restore scripts for SQLite
+- Deployment rollback documentation
