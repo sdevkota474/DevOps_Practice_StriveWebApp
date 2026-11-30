@@ -7,13 +7,19 @@ const { OAuth2Client } = require('google-auth-library');
 
 const app = express();
 const port = process.env.PORT || 3000;
-const jwt_secret = process.env.JWT_SECRET || 'strive-dev-secret-change-in-prod';
+const jwt_secret = process.env.JWT_SECRET;
+if (process.env.NODE_ENV === 'production' && !jwt_secret) {
+    console.error('JWT_SECRET must be set in production');
+    process.exit(1);
+}
+const effective_jwt_secret = jwt_secret || 'local-development-only-change-before-deployment';
 const google_client_id = process.env.GOOGLE_CLIENT_ID || 'YOUR_GOOGLE_CLIENT_ID_HERE';
 const google_client = new OAuth2Client(google_client_id);
 
 // Frontend lives at F:\Programming\Strive\public while backend lives in F:\Programming\Strive\strive-app
 const public_dir = path.join(__dirname, '..', 'public');
-const db_path = path.join(__dirname, 'strive.db');
+const db_path = path.resolve(process.env.DB_PATH || path.join(__dirname, 'strive.db'));
+require('fs').mkdirSync(path.dirname(db_path), { recursive: true });
 
 const default_tasks = [
     { id: 101, title: 'Morning Japa & Reading', points: 25 },
@@ -82,6 +88,16 @@ db.serialize(() => {
     `);
 });
 
+// Health/readiness endpoint used by Docker and Compose.
+app.get('/api/health', (req, res) => {
+    db.get('SELECT 1 AS ok', (err) => {
+        if (err) {
+            return res.status(503).json({ status: 'unhealthy' });
+        }
+        return res.status(200).json({ status: 'ok' });
+    });
+});
+
 function db_get(sql, params = []) {
     return new Promise((resolve, reject) => {
         db.get(sql, params, (err, row) => {
@@ -110,7 +126,7 @@ function db_run(sql, params = []) {
 }
 
 function create_token(user_id, email) {
-    return jwt.sign({ user_id, email }, jwt_secret, { expiresIn: '7d' });
+    return jwt.sign({ user_id, email }, effective_jwt_secret, { expiresIn: '7d' });
 }
 
 function require_auth(req, res, next) {
@@ -122,7 +138,7 @@ function require_auth(req, res, next) {
     }
 
     try {
-        const decoded = jwt.verify(token, jwt_secret);
+        const decoded = jwt.verify(token, effective_jwt_secret);
         req.user_id = decoded.user_id;
         req.user_email = decoded.email;
         return next();
